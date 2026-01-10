@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     REDIS_URL: str
     
-    FACE_RECOGNITION_THRESHOLD: float = 0.6
+    FACE_RECOGNITION_THRESHOLD: float = 0.30
     FACE_MODEL: str = "Facenet512"
     
     DEFAULT_OFFICE_LAT: float

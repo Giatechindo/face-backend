@@ -173,6 +173,30 @@ async def register_face(
                 employee_id=employee_id,
             )
         
+        # Check for Duplicate Face (Global check against other employees)
+        all_faces_result = await db.execute(
+            select(FaceEncoding, Employee)
+            .join(Employee, FaceEncoding.employee_id == Employee.id)
+        )
+        all_registered_faces = all_faces_result.all()
+        
+        for fe_row, emp_row in all_registered_faces:
+            # Skip checking against self (if user already has a face and adds another)
+            if emp_row.id == employee.id:
+                continue
+                
+            stored_emb = face_service.json_to_embedding(fe_row.embedding)
+            # Use same verification logic
+            is_match, conf = face_service.verify_embedding(embedding, stored_emb)
+            
+            if is_match:
+                face_service.cleanup_image(image_path)
+                return FaceRegisterResponse(
+                    success=False,
+                    message=f"This face is already registered to {emp_row.full_name} ({emp_row.employee_id}). Cannot use same face for multiple accounts.",
+                    employee_id=employee_id,
+                )
+        
         # Store face encoding
         embedding_json = face_service.embedding_to_json(embedding)
         
@@ -352,3 +376,44 @@ async def verify_face(
     except Exception as e:
         face_service.cleanup_image(image_path)
         raise HTTPException(status_code=500, detail=f"Verification failed: {str(e)}")
+
+@router.delete("/{employee_id}", status_code=204)
+async def delete_employee(
+    employee_id: str,
+    db: AsyncSession = Depends(get_session)
+):
+    """
+    Delete employee and their face data.
+    """
+    # Get employee
+    result = await db.execute(
+        select(Employee).where(Employee.employee_id == employee_id)
+    )
+    employee = result.scalar_one_or_none()
+    
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+        
+    # Get face encodings to clean up images
+    face_result = await db.execute(
+        select(FaceEncoding).where(FaceEncoding.employee_id == employee.id)
+    )
+    faces = face_result.scalars().all()
+    
+    # Delete images from disk
+    for face in faces:
+        if face.image_path:
+            face_service.cleanup_image(face.image_path)
+            
+    # Delete employee (Cascade delete will handle FaceEncoding and Attendance records if configured)
+    # If not cascade configured in models, we should delete manually.
+    # Assuming SQLAlchemy relationships handle it or we delete manually.
+    
+    # Let's delete faces explicitly just in case
+    for face in faces:
+        await db.delete(face)
+        
+    await db.delete(employee)
+    await db.commit()
+    
+    return None
