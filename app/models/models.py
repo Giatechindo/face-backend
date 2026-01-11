@@ -1,13 +1,21 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Float, Text, LargeBinary
+import uuid
+from sqlalchemy import Column, String, DateTime, Boolean, ForeignKey, Float, Text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.base import Base
 
+
+def generate_uuid():
+    """Generate a new UUID"""
+    return str(uuid.uuid4())
+
+
 class Employee(Base):
     __tablename__ = "employees"
     
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(String(50), unique=True, index=True, nullable=False)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    employee_id = Column(String(50), unique=True, index=True, nullable=False)  # Human-readable ID like EMP001
     full_name = Column(String(100), nullable=False)
     email = Column(String(100), unique=True, index=True)
     department = Column(String(100))
@@ -20,13 +28,14 @@ class Employee(Base):
     face_encodings = relationship("FaceEncoding", back_populates="employee", cascade="all, delete-orphan")
     attendances = relationship("Attendance", back_populates="employee", cascade="all, delete-orphan")
 
+
 class FaceEncoding(Base):
     __tablename__ = "face_encodings"
     
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    employee_id = Column(UUID(as_uuid=True), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
     
-    # Store embedding as JSON string or binary
+    # Store embedding as JSON string
     embedding = Column(Text, nullable=False)  # JSON string of face embedding vector
     image_path = Column(String(255), nullable=False)  # Path to stored face image
     
@@ -38,11 +47,12 @@ class FaceEncoding(Base):
     # Relationship
     employee = relationship("Employee", back_populates="face_encodings")
 
+
 class Attendance(Base):
     __tablename__ = "attendances"
     
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    employee_id = Column(UUID(as_uuid=True), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
     
     # Time tracking
     clock_in = Column(DateTime(timezone=True), nullable=False)
@@ -68,3 +78,4 @@ class Attendance(Base):
     
     # Relationship
     employee = relationship("Employee", back_populates="attendances")
+

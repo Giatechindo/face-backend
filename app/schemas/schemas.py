@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
 from datetime import datetime
+from uuid import UUID
 
 # ==================== Employee Schemas ====================
 
@@ -12,7 +13,7 @@ class EmployeeCreate(BaseModel):
     position: Optional[str] = None
 
 class EmployeeResponse(BaseModel):
-    id: int
+    id: UUID
     employee_id: str
     full_name: str
     email: Optional[str] = None
@@ -39,7 +40,7 @@ class FaceRegisterResponse(BaseModel):
     success: bool
     message: str
     employee_id: str
-    face_encoding_id: Optional[int] = None
+    face_encoding_id: Optional[UUID] = None
 
 class FaceVerifyRequest(BaseModel):
     employee_id: Optional[str] = None  # If None, will search all employees
@@ -85,7 +86,7 @@ class ClockOutResponse(BaseModel):
     confidence: Optional[float] = None
 
 class AttendanceRecord(BaseModel):
-    id: int
+    id: UUID
     employee_id: str
     employee_name: str
     clock_in: datetime

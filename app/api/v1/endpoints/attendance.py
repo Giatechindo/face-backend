@@ -380,3 +380,40 @@ async def get_today_summary(
     
     return summary
 
+
+@router.get("/status/{employee_id}")
+async def get_today_status(
+    employee_id: str,
+    db: AsyncSession = Depends(get_session)
+):
+    """Get attendance status for today"""
+    today = date.today()
+    today_start = datetime.combine(today, datetime.min.time())
+    today_end = datetime.combine(today, datetime.max.time())
+    
+    # Get Employee DB ID
+    result = await db.execute(
+        select(Employee).where(Employee.employee_id == employee_id)
+    )
+    employee = result.scalar_one_or_none()
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
+    # Check today's attendance - filter by clock_in date range
+    result = await db.execute(
+        select(Attendance).where(
+            and_(
+                Attendance.employee_id == employee.id,
+                Attendance.clock_in >= today_start,
+                Attendance.clock_in <= today_end,
+            )
+        )
+    )
+    attendance = result.scalar_one_or_none()
+    
+    return {
+        "clock_in_time": attendance.clock_in.isoformat() if attendance else None,
+        "clock_out_time": attendance.clock_out.isoformat() if attendance and attendance.clock_out else None,
+        "is_clocked_in": attendance is not None and attendance.clock_out is None
+    }
+
